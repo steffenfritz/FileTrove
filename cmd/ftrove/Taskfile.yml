@@ -149,7 +149,7 @@ tasks:
         else
           command -v cargo-cinstall >/dev/null 2>&1 || cargo install cargo-c
           if [ ! -d "$HOME/yara-x" ]; then
-            git clone --depth 1 --branch v1.14.0 https://github.com/VirusTotal/yara-x.git $HOME/yara-x
+            git clone --depth 1 --branch v1.25.0 https://github.com/VirusTotal/yara-x.git $HOME/yara-x
           fi
           cd $HOME/yara-x
           cargo cinstall -p yara-x-capi --release --destdir=$HOME/yara_install
@@ -200,7 +200,7 @@ tasks:
         command -v cargo-cinstall >/dev/null 2>&1 || cargo install cargo-c
       - |
         if [ ! -d "$HOME/yara-x" ]; then
-          git clone --depth 1 --branch v1.14.0 https://github.com/VirusTotal/yara-x.git $HOME/yara-x
+          git clone --depth 1 --branch v1.25.0 https://github.com/VirusTotal/yara-x.git $HOME/yara-x
         fi
       - |
         if [ ! -d "$HOME/yara_install" ]; then
