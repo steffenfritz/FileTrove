@@ -55,3 +55,53 @@ func PrintLicense(version string) {
 func PrintBanner() {
 	fmt.Fprintln(os.Stderr, "\no--o   o     o-O-o                   \n|    o |       |                     \nO-o    | o-o   |   o-o o-o o   o o-o \n|    | | |-'   |   |   | |  \\ /  |-' \no    | o o-o   o   o   o-o   o   o-o \n                                     \n                                     ")
 }
+
+// NormalizeVersion reduces a FileTrove version string to a canonical form for
+// comparisons: the build suffix after '+' is dropped, the string is lowercased
+// and the old "BETA-n" spelling is mapped to "beta.n". Local Taskfile builds
+// read the VERSION file ("1.0.0-BETA-10"), while release builds derive the
+// version from the git tag ("1.0.0-beta.10"), so both spellings occur in
+// existing databases.
+func NormalizeVersion(version string) string {
+	base := strings.SplitN(version, "+", 2)[0]
+	base = strings.ToLower(strings.TrimSpace(base))
+	return strings.Replace(base, "-beta-", "-beta.", 1)
+}
+
+// SchemaCompatibleUpgrades maps database versions to the version they can be
+// moved to by updating the version string alone, because the schema did not
+// change in between.
+var SchemaCompatibleUpgrades = map[string]string{
+	"1.0.0-beta.10": "1.0.0-beta.12",
+	"1.0.0-beta.11": "1.0.0-beta.12",
+}
+
+// UpgradeDBVersion sets the version of a FileTrove database to the target in
+// SchemaCompatibleUpgrades, if one exists for the database's current version.
+// It returns the new version, or an empty string if there is no such upgrade.
+func UpgradeDBVersion(db *sql.DB, currentVersion string, updatetime string) (string, error) {
+	target, ok := SchemaCompatibleUpgrades[NormalizeVersion(currentVersion)]
+	if !ok {
+		return "", nil
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.Exec("UPDATE filetrove SET version = ?, lastupdate = ? WHERE version = ?", target, updatetime, currentVersion)
+	if err != nil {
+		return "", err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if n != 1 {
+		return "", fmt.Errorf("expected to update 1 row, updated %d", n)
+	}
+
+	return target, tx.Commit()
+}
