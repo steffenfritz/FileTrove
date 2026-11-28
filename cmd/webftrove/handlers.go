@@ -236,39 +236,55 @@ func (h *handler) dirsHandler(w http.ResponseWriter, r *http.Request) {
 
 // fileDownloadHandler serves the file's bytes for download. The path is
 // looked up server-side from the database via fileuuid, never taken
-// directly from client input - unlike openHandler below, which accepts a
-// path query parameter and is only safe for local, single-user use.
+// directly from client input.
 func (h *handler) fileDownloadHandler(w http.ResponseWriter, r *http.Request) {
-	fileuuid := r.PathValue("fileuuid")
-	detail, err := ft.GetFileDetail(h.db, fileuuid)
-	if err != nil {
-		httpError(w, "loading file detail", err)
+	detail, ok := h.sessionFile(w, r)
+	if !ok {
 		return
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", detail.File.Filename))
 	http.ServeFile(w, r, detail.File.Filepath)
 }
 
+// openHandler shows the file in the system file manager. Like the
+// download, the path comes from the database, never from the request.
+// On macOS the file is revealed in Finder (open -R) instead of opening
+// its parent directory, which would launch the parent if it is an .app
+// bundle.
 func (h *handler) openHandler(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Query().Get("path")
-	if path == "" {
-		http.Error(w, "path required", http.StatusBadRequest)
+	detail, ok := h.sessionFile(w, r)
+	if !ok {
 		return
 	}
-	dir := filepath.Dir(path)
-	var cmd string
+	path := detail.File.Filepath
+	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = "open"
+		cmd = exec.Command("open", "-R", path)
 	case "windows":
-		cmd = "explorer"
+		cmd = exec.Command("explorer", filepath.Dir(path))
 	default:
-		cmd = "xdg-open"
+		cmd = exec.Command("xdg-open", filepath.Dir(path))
 	}
-	if err := exec.Command(cmd, dir).Start(); err != nil {
-		log.Printf("open dir %s: %v", dir, err)
+	if err := cmd.Start(); err != nil {
+		log.Printf("open %s: %v", path, err)
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// sessionFile loads the file named by {fileuuid} and checks that it
+// belongs to the session named by {uuid}.
+func (h *handler) sessionFile(w http.ResponseWriter, r *http.Request) (ft.FileDetail, bool) {
+	detail, err := ft.GetFileDetail(h.db, r.PathValue("fileuuid"))
+	if err != nil {
+		httpError(w, "loading file detail", err)
+		return detail, false
+	}
+	if detail.File.SessionUUID != r.PathValue("uuid") {
+		http.NotFound(w, r)
+		return detail, false
+	}
+	return detail, true
 }
 
 func parseFilters(r *http.Request) (ft.FileFilters, int) {
