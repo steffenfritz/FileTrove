@@ -78,7 +78,7 @@ jobs:
           version: "3.x"
 
       - name: Clone YARA-X
-        run: git clone --depth 1 --branch v1.14.0 https://github.com/VirusTotal/yara-x.git
+        run: git clone --depth 1 --branch v1.25.0 https://github.com/VirusTotal/yara-x.git
 
       - name: Build YARA-X C API (Linux/macOS)
         if: runner.os != 'Windows'
