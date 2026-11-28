@@ -2,9 +2,10 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.0-DEV-16   | :white_check_mark: |
+| Version          | Supported          |
+| ---------------- | ------------------ |
+| 1.0.0-beta.12    | :white_check_mark: |
+| < 1.0.0-beta.12  | :x:                |
 
 
 ## Reporting a Vulnerability
