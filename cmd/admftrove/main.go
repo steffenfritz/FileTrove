@@ -374,14 +374,14 @@ func main() {
 		}
 
 		// Update version 1.0.0-BETA-9 --> 1.0.0-BETA-10
-		if instversion == "1.0.0-BETA-9" {
+		if ft.NormalizeVersion(instversion) == "1.0.0-beta.9" {
 			_, err = ftdb.Exec("ALTER TABLE files ADD filebtime TEXT")
 			if err != nil {
 				logger.Error("Could not update database", slog.String("error", err.Error()))
 				return
 			}
 
-			_, err = ftdb.Exec("UPDATE filetrove SET version = '1.0.0-BETA-10' where version = '1.0.0-BETA-9'")
+			_, err = ftdb.Exec("UPDATE filetrove SET version = '1.0.0-BETA-10' where version = ?", instversion)
 			if err != nil {
 				logger.Error("Could not update database", slog.String("error", err.Error()))
 				return
@@ -394,6 +394,17 @@ func main() {
 				return
 			}
 			logger.Info("FileTrove database updated to version 1.0.0-BETA-10.")
+			return
+		}
+
+		// Update versions without schema changes, e.g. 1.0.0-beta.10/11 --> 1.0.0-beta.12
+		newversion, err := ft.UpgradeDBVersion(ftdb, instversion, time.Now().Format(time.RFC3339))
+		if err != nil {
+			logger.Error("Could not update database", slog.String("error", err.Error()))
+			return
+		}
+		if newversion != "" {
+			logger.Info("FileTrove database updated to version " + newversion + ".")
 			return
 		}
 
